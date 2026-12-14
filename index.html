@@ -1,67 +1,123 @@
 const http = require("http");
 const { WebSocketServer } = require("ws");
 
-// ---------- страница (код без изменений) ----------
 const HTML = (function () {/*
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b1f1c">
 <title>Шахматы</title>
 <style>
-body{font-family:Georgia,serif;background:#1c211e;color:#eee;margin:0;padding:12px;display:flex;justify-content:center}
-.app{width:100%;max-width:520px}
-h1{margin:6px 0 12px}
-#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:3px solid #eee;border-radius:4px}
-.sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:min(10vw,52px);cursor:pointer}
-.l{background:#ebecd0}.d{background:#739552}
-.sel{background:#f6f669!important}.chk{background:#e5484d!important}
-.mv::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(0,0,0,.3)}
-.pw{color:#fff;-webkit-text-stroke:1px #222}.pb{color:#111}
-button,input{font:inherit;font-size:16px;padding:10px 14px;margin:4px 4px 4px 0;border:0;border-radius:8px}
-button{background:#6fae84;color:#10241a;cursor:pointer}
-input{width:130px}
-#st{min-height:24px;margin:8px 0}
+:root{--bg:#1b1f1c;--pn:#252b27;--ink:#eceee9;--mu:#98a39b;--l:#ebecd0;--d:#739552;--ac:#6fae84;--red:#e5484d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;overscroll-behavior:contain}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,serif;display:flex;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1{font-size:32px;margin:0 0 4px}
+button,input{font:inherit;font-size:17px;border:0;border-radius:10px;padding:13px 16px}
+button{background:var(--ac);color:#10241a;cursor:pointer}
+button.s{background:var(--pn);color:var(--ink);border:1px solid #3a443e}
+button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input{background:var(--pn);color:var(--ink);border:1px solid #3a443e;width:100%}
+#menu{width:100%;max-width:420px;padding:20px 16px;display:flex;flex-direction:column;gap:10px}
+#menu p{margin:12px 0 0;color:var(--mu);font-size:15px}
+.row{display:flex;gap:8px}
+.row input{flex:1;min-width:0}
+#game{width:100%;display:flex;justify-content:center}
+.wrap{display:flex;flex-direction:column;align-items:center;width:100%;--s:min(100vw,calc(100dvh - 280px))}
+.main{width:var(--s)}
+.pl{display:flex;align-items:center;gap:8px;padding:6px 8px}
+.chip{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}
+.chip.w{background:#fff}.chip.b{background:#222}
+.pl b{flex:1;font-weight:600}
+.clk{font:600 20px/1 ui-monospace,Menlo,monospace;background:var(--pn);padding:7px 10px;border-radius:8px;min-width:70px;text-align:center}
+.clk.on{background:var(--ac);color:#10241a}
+.clk.low{background:var(--red);color:#fff}
+#board{width:var(--s);height:var(--s);display:grid;grid-template-columns:repeat(8,1fr);container-type:size;border-radius:6px;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:10.4cqw;line-height:1}
+.l{background:var(--l)}.d{background:var(--d)}
+.la::before{content:"";position:absolute;inset:0;background:rgba(246,246,105,.5)}
+.sel{background:#f6f669}
+.ck{box-shadow:inset 0 0 0 .6cqw var(--red),inset 0 0 6cqw var(--red)}
+.mv::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,40,20,.3)}
+.cp::after{content:"";position:absolute;inset:3%;border-radius:50%;border:1.1cqw solid rgba(20,40,20,.3)}
+.pw,.pb{position:relative;z-index:1}
+.pw{color:#fff;-webkit-text-stroke:.35cqw #1a1a1a;paint-order:stroke fill}
+.pb{color:#161616}
+.co{position:absolute;font:600 2cqw sans-serif;font-style:normal;opacity:.75}
+.r{left:.6cqw;top:.4cqw}.f{right:.6cqw;bottom:.2cqw}
+.l .co{color:var(--d)}.d .co{color:var(--l)}
+aside{width:100%;padding:8px;display:flex;flex-direction:column;gap:8px}
+#st{min-height:22px;font-size:16px;text-align:center;color:var(--mu)}
+#st.al{color:var(--red);font-weight:700}
+#hist{background:var(--pn);border-radius:10px;padding:8px 10px;font-size:15px;line-height:1.6;overflow:auto;height:68px}
+.bt{display:flex;gap:8px}
+.bt button{flex:1;padding:11px 6px;font-size:15px}
+#promo{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}
+#promo.on{display:flex}
+#pb{background:var(--pn);padding:14px;border-radius:14px;display:flex;gap:8px}
+#pb button{font-size:44px;line-height:1;padding:8px 12px;background:var(--l);color:#222}
+@media(min-width:900px){
+ body{align-items:center}
+ .wrap{flex-direction:row;align-items:flex-start;justify-content:center;gap:20px;padding:16px;--s:min(calc(100dvh - 130px),calc(100vw - 420px))}
+ aside{width:340px;height:var(--s);margin-top:46px}
+ #hist{flex:1;height:auto}
+ .sq{cursor:pointer}
+}
 </style>
 </head>
 <body>
-<div class="app">
-  <div id="menu">
-    <h1>Шахматы</h1>
-    <p>С ботом:</p>
-    <button onclick="bots('w')">Играть белыми</button>
-    <button onclick="bots('b')">Играть чёрными</button>
-    <p>Онлайн:</p>
-    <button onclick="on({t:'create'},'Создаём комнату…')">Играть с другом (создать)</button><br>
-    <input id="code" placeholder="Код комнаты" inputmode="numeric">
-    <button onclick="on({t:'join',code:$('code').value.trim()},'Заходим в комнату…')">Войти</button><br>
-    <button onclick="on({t:'random'},'Ищем соперника…')">Случайный соперник</button>
-    <p>Офлайн:</p>
-    <button onclick="begin('local')">Вдвоём на одном устройстве</button>
+<div id="menu">
+  <h1>Шахматы</h1>
+  <p>Цвет фигур выбирается случайно</p>
+  <button onclick="bots()">Игра с компьютером</button>
+  <button onclick="on({t:'random'},'Ищем соперника…')">Случайный соперник</button>
+  <p>С другом по коду</p>
+  <button onclick="on({t:'create'},'Создаём комнату…')">Создать комнату</button>
+  <div class="row">
+    <input id="code" placeholder="Код комнаты" inputmode="numeric" maxlength="4">
+    <button class="s" onclick="on({t:'join',code:$('code').value.trim()},'Заходим в комнату…')">Войти</button>
   </div>
-  <div id="game" hidden>
-    <h1>Шахматы</h1>
-    <div id="st"></div>
-    <div id="board"></div>
-    <button onclick="menu()">В меню</button>
-  </div>
+  <p>На одном устройстве</p>
+  <button class="s" onclick="begin('local')">Вдвоём за одним экраном</button>
 </div>
 
-<script>
-const $ = id => document.getElementById(id);
-const G = {K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟"};
-let S, sel, mode, me, ws, started, flipped, msg = "";
+<div id="game" hidden>
+  <div class="wrap">
+    <div class="main">
+      <div class="pl"><span class="chip" id="tch"></span><b id="tn"></b><span class="clk" id="tc"></span></div>
+      <div id="board"></div>
+      <div class="pl"><span class="chip" id="bch"></span><b id="bn"></b><span class="clk" id="bc"></span></div>
+    </div>
+    <aside>
+      <div id="st"></div>
+      <div id="hist"></div>
+      <div class="bt">
+        <button class="s" onclick="fl=!fl;draw()">Перевернуть</button>
+        <button class="s" onclick="resign()">Сдаться</button>
+        <button class="s" onclick="menu()">В меню</button>
+      </div>
+    </aside>
+  </div>
+</div>
+<div id="promo"><div id="pb"></div></div>
 
-// ---------- правила ----------
+<script>
+const $=id=>document.getElementById(id),G={K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟"};
+let S,sel,mode,me,ws,started,fl,msg,hist,last,res,T,tk,pend,AC,en=false;
+
 const N=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],
       K=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-const ok=(x,y)=>x>=0&&x<8&&y>=0&&y<8;
+const ok=(x,y)=>x>=0&&x<8&&y>=0&&y<8, sn=q=>"abcdefgh"[q&7]+(8-(q>>3));
 
 function init(){
-  const b=Array(64).fill(null), o="RNBQKBNR";
+  const b=Array(64).fill(null),o="RNBQKBNR";
   for(let i=0;i<8;i++){b[i]="b"+o[i];b[8+i]="bP";b[48+i]="wP";b[56+i]="w"+o[i];}
-  S={b,t:"w",c:{wK:1,wQ:1,bK:1,bQ:1},ep:-1}; sel=null;
+  S={b,t:"w",c:{wK:1,wQ:1,bK:1,bQ:1},ep:-1};
+  sel=null;hist=[];last=null;res="";T={w:600,b:600};tk=Date.now();
 }
 function att(s,q,by){
   const r=q>>3,f=q&7,d=by==="w"?1:-1;
@@ -115,14 +171,14 @@ function pseudo(s,q){
   }
   return m;
 }
-function app(s,m){
+function app(s,m,pr){
   const n={b:s.b.slice(),t:s.t==="w"?"b":"w",c:{...s.c},ep:-1},p=s.b[m.from],c=p[0];
   n.b[m.to]=p; n.b[m.from]=null;
   if(m.fl==="ep") n.b[m.to+(c==="w"?8:-8)]=null;
   if(m.fl==="dbl") n.ep=(m.from+m.to)/2;
   if(m.fl==="ks"){n.b[m.to-1]=n.b[m.to+1];n.b[m.to+1]=null;}
   if(m.fl==="qs"){n.b[m.to+1]=n.b[m.to-2];n.b[m.to-2]=null;}
-  if(p[1]==="P"&&(m.to<8||m.to>55)) n.b[m.to]=c+"Q"; // авто-ферзь
+  if(p[1]==="P"&&(m.to<8||m.to>55)) n.b[m.to]=c+(pr||"Q");
   if(p[1]==="K") n.c[c+"K"]=n.c[c+"Q"]=0;
   for(const[a,k]of[[0,"bQ"],[7,"bK"],[56,"wQ"],[63,"wK"]]) if(m.from===a||m.to===a) n.c[k]=0;
   return n;
@@ -130,7 +186,6 @@ function app(s,m){
 const lg=(s,q)=>{const p=s.b[q];return p&&p[0]===s.t?pseudo(s,q).filter(m=>!inC(app(s,m),s.t)):[];};
 const all=s=>s.b.flatMap((p,i)=>p&&p[0]===s.t?lg(s,i):[]);
 
-// ---------- бот (2 хода вглубь) ----------
 const V={P:100,N:320,B:330,R:500,Q:900,K:0};
 function ev(s){
   let v=0;
@@ -149,6 +204,7 @@ function se(s,d,a,b){
   let v=1e9;for(const m of l){v=Math.min(v,se(app(s,m),d-1,a,b));b=Math.min(b,v);if(a>=b)break;}return v;
 }
 function bot(){
+  if(res) return;
   const l=all(S); if(!l.length) return;
   const w=S.t==="w"; let best=null,bv=w?-1e9:1e9;
   for(const m of l){
@@ -158,69 +214,134 @@ function bot(){
   play(best);
 }
 
-// ---------- игра ----------
-function play(m){
-  S=app(S,m); sel=null; draw();
-  if(mode==="bot"&&S.t!==me&&all(S).length) setTimeout(bot,400);
+function snd(f){
+  try{
+    AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(AC.destination);
+    o.start();o.stop(AC.currentTime+.06);
+  }catch(e){}
 }
+function play(m,pr){
+  const p=S.b[m.from],cap=S.b[m.to]||m.fl==="ep",pm=p[1]==="P"&&(m.to<8||m.to>55),n=app(S,m,pr);
+  let t=m.fl==="ks"?"O-O":m.fl==="qs"?"O-O-O":(p[1]==="P"?(cap?"abcdefgh"[m.from&7]:""):p[1])+(cap?"x":"")+sn(m.to)+(pm?"="+(pr||"Q"):"");
+  if(inC(n,n.t)) t+=all(n).length?"+":"#";
+  hist.push(t);S=n;last=[m.from,m.to];sel=null;
+  snd(cap?330:440);draw();
+  if(mode==="bot"&&S.t!==me&&!en&&!res) setTimeout(bot,450);
+}
+function send(m,p){ if(mode==="online") ws.send(JSON.stringify({t:"move",from:m.from,to:m.to,p:p||"Q"})); }
 function click(i){
-  if(!started||!all(S).length) return;
+  if(!started||res||en) return;
   if(mode!=="local"&&S.t!==me) return;
-  const ms=sel!=null?lg(S,sel):[], m=ms.find(x=>x.to===i);
-  if(m){
-    if(mode==="online") ws.send(JSON.stringify({t:"move",from:m.from,to:m.to}));
-    play(m); return;
+  const ms=sel!=null?lg(S,sel).filter(x=>x.to===i):[];
+  if(ms.length){
+    const m=ms[0],p=S.b[m.from];
+    if(p[1]==="P"&&(i<8||i>55)){pend=m;askPromo();return;}
+    send(m);play(m);return;
   }
-  sel=S.b[i]&&S.b[i][0]===S.t&&i!==sel?i:null; draw();
+  sel=S.b[i]&&S.b[i][0]===S.t&&i!==sel?i:null;draw();
+}
+function askPromo(){
+  $("pb").innerHTML=["Q","R","B","N"].map(t=>`<button data-p="${t}">${G[t]}&#xFE0E;</button>`).join("");
+  $("promo").classList.add("on");
+}
+$("pb").onclick=e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  $("promo").classList.remove("on");
+  const m=pend,p=b.dataset.p; pend=null; send(m,p); play(m,p);
+};
+$("board").onclick=e=>{const q=e.target.closest(".sq"); if(q) click(+q.dataset.i);};
+
+function fin(t){res=t;snd(200);draw();}
+function resign(){
+  if(res||en||!started) return;
+  if(mode==="online") ws.send('{"t":"resign"}');
+  fin(mode==="local"?(S.t==="w"?"Белые":"Чёрные")+" сдались":"Вы сдались");
+}
+const fmt=t=>{t=Math.ceil(t);return Math.floor(t/60)+":"+String(t%60).padStart(2,"0");};
+function clocks(){
+  const b=fl?"b":"w",t=fl?"w":"b";
+  [["bc",b],["tc",t]].forEach(([id,c])=>{
+    $(id).textContent=fmt(T[c]);
+    $(id).className="clk"+(S.t===c&&started&&!res&&!en?" on":"")+(T[c]<30?" low":"");
+  });
+}
+setInterval(()=>{
+  if(!S||!started||res||en) return;
+  const now=Date.now(); T[S.t]-=(now-tk)/1000; tk=now;
+  if(T[S.t]<=0){
+    T[S.t]=0; const lose=S.t;
+    if(mode==="online"){ if(lose!==me) return; ws.send('{"t":"flag"}'); }
+    fin(mode==="local"?(lose==="w"?"Время белых вышло — победили чёрные":"Время чёрных вышло — победили белые"):lose===me?"Время вышло — вы проиграли":"Время компьютера вышло — вы победили");
+    return;
+  }
+  clocks();
+},250);
+
+function nm(c){
+  if(mode==="local") return c==="w"?"Белые":"Чёрные";
+  if(!me) return "…";
+  return c===me?"Вы":(mode==="bot"?"Компьютер":"Соперник");
 }
 function draw(){
-  const ms=sel!=null?lg(S,sel):[], ck=inC(S,S.t)?S.b.indexOf(S.t+"K"):-1;
+  const ms=sel!=null?lg(S,sel):[],ck=inC(S,S.t)?S.b.indexOf(S.t+"K"):-1,b=fl?"b":"w",t=fl?"w":"b";
   let h="";
   for(let k=0;k<64;k++){
-    const i=flipped?63-k:k,p=S.b[i];
-    h+=`<div class="sq ${((i>>3)+(i&7))%2?"d":"l"}${i===sel?" sel":""}${i===ck?" chk":""}${ms.some(m=>m.to===i)?" mv":""}" data-i="${i}">${p?`<span class="p${p[0]}">${G[p[1]]}&#xFE0E;</span>`:""}</div>`;
+    const i=fl?63-k:k,p=S.b[i],c=((i>>3)+(i&7))%2?"d":"l",m=ms.some(x=>x.to===i);
+    h+=`<div class="sq ${c}${i===sel?" sel":""}${last&&last.includes(i)?" la":""}${i===ck?" ck":""}${m?(p?" cp":" mv"):""}" data-i="${i}">`
+      +(k%8===0?`<i class="co r">${8-(i>>3)}</i>`:"")+(k>55?`<i class="co f">${"abcdefgh"[i&7]}</i>`:"")
+      +(p?`<span class="p${p[0]}">${G[p[1]]}&#xFE0E;</span>`:"")+"</div>";
   }
   $("board").innerHTML=h;
-  const n=all(S).length;
-  let t=S.t==="w"?"Ход белых":"Ход чёрных";
-  if(!n) t=ck>=0?"Мат! Победили "+(S.t==="w"?"чёрные":"белые"):"Пат — ничья";
-  else{ if(ck>=0) t+=" — шах!"; if(me) t+=S.t===me?" (ваш ход)":" (ждём соперника)"; }
-  $("st").textContent=started?t:msg;
+  en=!all(S).length;
+  let s;
+  if(res) s=res;
+  else if(en) s=ck>=0?"Мат! Победили "+(S.t==="w"?"чёрные":"белые"):"Пат — ничья";
+  else if(!started) s=msg;
+  else if(me&&!hist.length) s="Вы играете "+(me==="w"?"белыми":"чёрными")+(S.t===me?" — ваш ход":"");
+  else{ s=S.t==="w"?"Ход белых":"Ход чёрных"; if(ck>=0) s+=" — шах!"; if(me&&S.t===me) s+=" · ваш ход"; }
+  $("st").textContent=s;
+  $("st").className=(res||en||ck>=0)?"al":"";
+  $("bn").textContent=nm(b);$("tn").textContent=nm(t);
+  $("bch").className="chip "+b;$("tch").className="chip "+t;
+  $("hist").innerHTML=hist.map((x,i)=>i%2?x:`<b>${i/2+1}.</b> ${x}`).join(" ")||"Ходы появятся здесь";
+  $("hist").scrollTop=1e6;
+  clocks();
 }
-$("board").addEventListener("click",e=>{const q=e.target.closest(".sq");if(q)click(+q.dataset.i);});
 
-// ---------- меню и сеть ----------
 function begin(m){
-  closeWs(); mode=m; me=null; started=m!=="online"; flipped=false; init();
-  $("menu").hidden=true; $("game").hidden=false; draw();
+  closeWs();mode=m;me=null;started=m!=="online";msg="";fl=false;en=false;init();
+  $("menu").hidden=true;$("game").hidden=false;draw();
 }
-function bots(c){
-  begin("bot"); me=c; flipped=c==="b"; draw();
-  if(c==="b") setTimeout(bot,400);
+function bots(){
+  begin("bot");me=Math.random()<.5?"w":"b";fl=me==="b";draw();
+  if(me==="b") setTimeout(bot,600);
 }
-function menu(){ closeWs(); $("game").hidden=true; $("menu").hidden=false; }
-function closeWs(){ if(ws){ws.onclose=null;ws.close();ws=null;} }
+function menu(){closeWs();$("game").hidden=true;$("menu").hidden=false;}
+function closeWs(){if(ws){clearInterval(ws.ka);ws.onclose=null;ws.close();ws=null;}}
 function on(first,text){
-  begin("online"); msg=text; draw();
-  ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host);
-  ws.onopen=()=>ws.send(JSON.stringify(first));
-  ws.onmessage=e=>{
+  begin("online");msg=text;draw();
+  const w=ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host);
+  w.onopen=()=>{w.send(JSON.stringify(first));w.ka=setInterval(()=>w.send('{"t":"ping"}'),25000);};
+  w.onmessage=e=>{
     const d=JSON.parse(e.data);
     if(d.t==="code") msg="Код комнаты: "+d.code+". Отправьте его другу и ждите.";
-    if(d.t==="err") msg=d.msg;
-    if(d.t==="start"){started=true;me=d.color;flipped=me==="b";init();}
-    if(d.t==="move"){const m=all(S).find(x=>x.from===d.from&&x.to===d.to);if(m) return play(m);}
-    if(d.t==="left"){started=false;msg="Соперник вышел из игры";}
+    else if(d.t==="err") msg=d.msg;
+    else if(d.t==="start"){init();started=true;me=d.color;fl=me==="b";}
+    else if(d.t==="move"){const m=all(S).find(x=>x.from===d.from&&x.to===d.to);if(m) return play(m,d.p);}
+    else if(d.t==="resign") res="Соперник сдался — вы победили";
+    else if(d.t==="flag") res="Время соперника вышло — вы победили";
+    else if(d.t==="left"&&!res&&!en){started=false;msg="Соперник вышел из игры";}
     draw();
   };
-  ws.onclose=()=>{started=false;msg="Связь потеряна";draw();};
+  w.onclose=()=>{clearInterval(w.ka);if(ws===w&&!res&&!en){started=false;msg="Связь потеряна";draw();}};
 }
 </script>
 </body>
 </html>
 */}).toString().match(/\/\*([\s\S]*)\*\//)[1];
 
-// ---------- сервер (код без изменений, кроме выдачи страницы) ----------
 const srv = http.createServer((q, r) => {
   r.setHeader("Content-Type", "text/html;charset=utf-8");
   r.end(HTML);
@@ -254,7 +375,9 @@ wss.on("connection", ws => {
         const w = waiting; waiting = null; pair(w, ws);
       } else waiting = ws;
     } else if (m.t === "move" && ws.opp) {
-      send(ws.opp, { t: "move", from: m.from | 0, to: m.to | 0 });
+      send(ws.opp, { t: "move", from: m.from | 0, to: m.to | 0, p: /^[QRBN]$/.test(m.p) ? m.p : "Q" });
+    } else if ((m.t === "resign" || m.t === "flag") && ws.opp) {
+      send(ws.opp, { t: m.t });
     }
   });
   ws.on("close", () => {
